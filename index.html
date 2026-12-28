@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Бюджет 2027</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="data.js"></script>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--text:#f8fafc;--muted:#94a3b8;--green:#10b981;--red:#ef4444;--orange:#f59e0b;--blue:#3b82f6;--pink:#ec4899}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);padding-bottom:84px}
+header{background:var(--card);padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.h-top{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:1.15rem;font-weight:700}
+.sub{font-size:.8rem;color:var(--muted);margin-top:3px}
+.user-sw{display:flex;background:#0f172a;border-radius:10px;padding:2px;border:1px solid var(--line)}
+.u-btn{padding:4px 10px;border-radius:8px;font-size:.75rem;font-weight:600;color:var(--muted);border:none;background:transparent;cursor:pointer}
+.u-btn.active{background:var(--blue);color:#fff}
+.u-btn.wife.active{background:var(--pink);color:#fff}
+.screen{display:none;padding:14px}
+.screen.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center}
+.muted{color:var(--muted);font-size:.82rem}
+.big{font-size:1.65rem;font-weight:800;margin:4px 0}
+.green{color:var(--green)}.red{color:var(--red)}.orange{color:var(--orange)}.blue{color:var(--blue)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat-v{font-size:1.15rem;font-weight:700;margin-top:4px}
+.bar{height:8px;background:#0f172a;border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.bar-fill{height:100%;background:var(--green);transition:width .3s}
+.alert{background:rgba(239,68,68,.15);border:1px solid var(--red);color:#fca5a5;padding:10px 12px;border-radius:12px;font-size:.85rem;margin-bottom:12px;display:none}
+.alert.show{display:block}
+.btn{width:100%;padding:13px;border-radius:12px;border:none;background:var(--green);color:#fff;font-weight:700;font-size:.95rem;cursor:pointer;margin-bottom:10px}
+.btn-sm{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#0f172a;color:var(--text);font-size:.78rem;cursor:pointer}
+.btn-ico{padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:#0f172a;color:var(--text);font-size:.8rem;cursor:pointer;margin-left:4px}
+.debt-item,.check-item,.j-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.debt-item.p1{border-left:4px solid var(--red)}.debt-item.p2{border-left:4px solid var(--orange)}.debt-item.closed{opacity:.55}
+.check-item{display:flex;align-items:center;gap:10px;cursor:pointer}
+.check-item.done{opacity:.65}
+.chk{width:22px;height:22px;border-radius:6px;border:2px solid var(--muted);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.check-item.done .chk{background:var(--green);border-color:var(--green)}
+.check-item.done .chk::after{content:'✓';color:#fff;font-weight:700;font-size:.8rem}
+.tabs{display:flex;overflow-x:auto;gap:6px;padding-bottom:8px;margin-bottom:10px}
+.tab{padding:6px 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:.8rem;white-space:nowrap;cursor:pointer;color:var(--muted)}
+.tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.j-item{display:flex;justify-content:space-between;align-items:center}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;z-index:20}
+.nav-i{flex:1;padding:10px 4px;text-align:center;font-size:.72rem;color:var(--muted);cursor:pointer}
+.nav-i.active{color:var(--blue);font-weight:700}
+.nav-i span{display:block;font-size:1.15rem;margin-bottom:2px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:50;align-items:flex-end}
+.modal.show{display:flex}
+.m-box{background:var(--card);width:100%;border-radius:20px 20px 0 0;padding:18px;border-top:1px solid var(--line);max-height:90vh;overflow-y:auto}
+label{display:block;font-size:.8rem;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0f172a;color:var(--text);font-size:.95rem}
+.toast{position:fixed;top:68px;left:50%;transform:translateX(-50%);background:#1e293b;border:1px solid var(--line);color:#fff;padding:10px 16px;border-radius:12px;font-size:.88rem;font-weight:600;z-index:60;display:none;box-shadow:0 8px 20px rgba(0,0,0,.4);white-space:nowrap}
+.toast.show{display:block}
+.toast.err{background:#7f1d1d;border-color:var(--red)}
+.toast.love{background:#831843;border-color:var(--pink)}
+.badge{font-size:.7rem;padding:2px 7px;border-radius:8px;font-weight:700}
+.b-over{background:rgba(239,68,68,.2);color:#fca5a5}
+.b-free{background:rgba(59,130,246,.2);color:#93c5fd}
+</style>
+</head>
+<body>
+<header>
+  <div class="h-top">
+    <h1>Бюджет 2027</h1>
+    <div class="user-sw">
+      <button class="u-btn" id="u-husb" onclick="setUser('husband')">Чоловік</button>
+      <button class="u-btn wife" id="u-wife" onclick="setUser('wife')">Дружина</button>
+    </div>
+  </div>
+  <div class="sub" id="h-sub">Синхронізація...</div>
+</header>
+
+<div class="toast" id="toast"></div>
+
+<div class="screen active" id="sc-home">
+  <div class="alert" id="over-alert"></div>
+  <div class="card">
+    <div class="row"><span class="muted">Залишок боргів</span><span class="green" id="pct-txt">0%</span></div>
+    <div class="big" id="tot-debt">—</div>
+    <div class="bar"><div class="bar-fill" id="bar-fill" style="width:0%"></div></div>
+    <div class="muted" id="init-txt">Стартова сума: —</div>
+  </div>
+  <div class="grid2">
+    <div class="stat"><div class="muted">Каса зараз</div><div class="stat-v" id="cash-v">—</div></div>
+    <div class="stat"><div class="muted">Активних боргів</div><div class="stat-v" id="act-v">—</div></div>
+  </div>
+  <div id="extra-home"></div>
+  <div class="card" id="lim-card">
+    <div class="row"><span class="muted" id="lim-title">Побут (цей місяць)</span><button class="btn-sm" onclick="openLimModal(curM)">✎ Ліміти</button></div>
+    <div class="stat-v" id="lim-v">—</div>
+    <div class="muted" id="lim-sub" style="margin-top:4px">—</div>
+  </div>
+  <button class="btn" onclick="openOpModal()">+ Додати операцію</button>
+  <div class="card">
+    <div style="font-weight:700;margin-bottom:8px">Найближчі платежі</div>
+    <div id="next-pay"></div>
+  </div>
+</div>
+
+<div class="screen" id="sc-debts"><div id="debts-list"></div></div>
+<div class="screen" id="sc-check"><div class="tabs" id="m-tabs"></div><div id="chk-list"></div></div>
+<div class="screen" id="sc-jour"><button class="btn" onclick="openOpModal()">+ Додати операцію</button><div id="j-list"></div></div>
+<div class="screen" id="sc-plan"><div id="plan-list"></div></div>
+
+<nav>
+  <div class="nav-i active" data-s="home" onclick="go('home')"><span>🏠</span>Головна</div>
+  <div class="nav-i" data-s="debts" onclick="go('debts')"><span>💳</span>Борги</div>
+  <div class="nav-i" data-s="check" onclick="go('check')"><span>✅</span>Чек-лист</div>
+  <div class="nav-i" data-s="jour" onclick="go('jour')"><span>📒</span>Журнал</div>
+  <div class="nav-i" data-s="plan" onclick="go('plan')"><span>📊</span>План</div>
+</nav>
+
+<div class="modal" id="m-op">
+  <div class="m-box">
+    <div class="row"><h3 id="op-m-title">Нова операція</h3><button class="btn-sm" onclick="closeM('m-op')">✕</button></div>
+    <input type="hidden" id="op-edit-id">
+    <label>Тип</label>
+    <select id="op-type" onchange="fillCats()">
+      <option value="expense">Витрата (побут/інше)</option>
+      <option value="income">Дохід</option>
+      <option value="debt">Оплата боргу</option>
+    </select>
+    <label>Категорія / Борг</label>
+    <select id="op-cat"></select>
+    <label>Сума (₴)</label>
+    <input type="number" id="op-amt" placeholder="0" inputmode="decimal">
+    <label>Дата (ДД.ММ.РРРР)</label>
+    <input type="text" id="op-date">
+    <label>Коментар</label>
+    <input type="text" id="op-comm" placeholder="Необов'язково">
+    <button class="btn" style="margin-top:14px" onclick="saveOp()">Зберегти</button>
+  </div>
+</div>
+
+<div class="modal" id="m-chk">
+  <div class="m-box">
+    <div class="row"><h3 id="chk-m-title">Оплата платежу</h3><button class="btn-sm" onclick="closeM('m-chk')">✕</button></div>
+    <input type="hidden" id="chk-id">
+    <div class="muted" id="chk-m-info" style="margin-top:6px"></div>
+    <label>Фактично сплачена сума (₴)</label>
+    <input type="number" id="chk-amt" inputmode="decimal">
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn" style="margin:0" onclick="saveChk()">Підтвердити</button>
+      <button class="btn" id="chk-del-btn" style="margin:0;background:var(--red);display:none" onclick="delChk()">Скасувати</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="m-lim">
+  <div class="m-box">
+    <div class="row"><h3 id="lim-m-title">Ліміти місяця</h3><button class="btn-sm" onclick="closeM('m-lim')">✕</button></div>
+    <input type="hidden" id="lim-m-idx">
+    <label>Плановий дохід (₴)</label><input type="number" id="lim-inc" inputmode="decimal">
+    <label>Квартира + комуналка (₴)</label><input type="number" id="lim-rent" inputmode="decimal">
+    <label>Відсоток на побут від доходу (%)</label><input type="number" id="lim-pct" step="0.5" inputmode="decimal">
+    <label>Фіксований ліміт побуту (якщо 0 — рахує по %)</label><input type="number" id="lim-house" inputmode="decimal">
+    <label>План на борги (₴)</label><input type="number" id="lim-debt" inputmode="decimal">
+    <button class="btn" style="margin-top:14px" onclick="saveLim()">Зберегти план</button>
+  </div>
+</div>
+
+<div class="modal" id="m-debt">
+  <div class="m-box">
+    <div class="row"><h3 id="debt-m-title">Редагувати борг</h3><button class="btn-sm" onclick="closeM('m-debt')">✕</button></div>
+    <input type="hidden" id="debt-id">
+    <label>Початковий залишок (₴)</label><input type="number" id="debt-init" inputmode="decimal">
+    <button class="btn" style="margin-top:14px" onclick="saveDebt()">Зберегти</button>
+  </div>
+</div>
+
+<script>
+const dbUrl = ['https:', '', 'bild-accc3-default-rtdb.firebaseio.com'].join('/');
+firebase.initializeApp({ databaseURL: dbUrl });
+const db = firebase.database();
+
+let checks = {}, ops = {}, limOv = {}, debtOv = {};
+let curM = 0;
+let curUser = localStorage.getItem('b27_user') || 'husband';
+let state = { debts: [], checklist: [], journal: [], plan: [] };
+
+function setUser(u) {
+  curUser = u;
+  localStorage.setItem('b27_user', u);
+  document.getElementById('u-husb').classList.toggle('active', u === 'husband');
+  document.getElementById('u-wife').classList.toggle('active', u === 'wife');
+}
+setUser(curUser);
+
+function toast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+const fmt = n => Math.round(n || 0).toLocaleString('uk-UA') + ' ₴';
+const today = () => {
+  const d = new Date();
+  return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear();
+};
+function mIdxFromDate(ds) {
+  if (!ds) return 0;
+  const p = ds.split('.');
+  if (p.length < 3) return 0;
+  const m = parseInt(p[1], 10), y = parseInt(p[2], 10);
+  if (y === 2026 && m === 12) return 0;
+  if (y === 2027 && m >= 1 && m <= 11) return m;
+  return 0;
+};
+
+function rebuild() {
+  const debts = INITIAL_DEBTS.map(d => {
+    const init = debtOv[d.id] !== undefined ? Number(debtOv[d.id]) : d.initial;
+    return { ...d, initial: init, remaining: init };
+  });
+
+  const checklist = INITIAL_CHECKLIST.map(c => {
+    const rec = checks[c.id];
+    const paid = rec ? Number(rec.amount !== undefined ? rec.amount : c.amount) : 0;
+    return { ...c, done: !!rec, paid, datePaid: rec ? rec.date : '' };
+  });
+
+  const journal = [...INITIAL_JOURNAL];
+  checklist.forEach(c => {
+    if (c.done) {
+      journal.push({
+        id: 'chk_' + c.id, date: c.datePaid || c.date, type: 'debt',
+        category: c.name, amount: c.paid, comment: c.purpose, debtId: c.debtId, isCheck: true
+      });
+    }
+  });
+  Object.entries(ops).forEach(([k, v]) => {
+    journal.push({ id: k, ...v, amount: Number(v.amount) });
+  });
+
+  journal.forEach(j => {
+    if (j.type === 'debt' && j.debtId) {
+      const d = debts.find(x => x.id === j.debtId);
+      if (d) d.remaining = Math.max(0, d.remaining - j.amount);
+    }
+  });
+
+  let carryShortfall = 0;
+  const plan = INITIAL_PLAN.map(p => {
+    const ov = limOv[p.m] || {};
+    const incPlan = ov.income !== undefined ? Number(ov.income) : p.income;
+    const rent = ov.rent !== undefined ? Number(ov.rent) : p.rent;
+    const pct = ov.pct !== undefined ? Number(ov.pct) : (p.pct || 18.5);
+    const fixedHouse = ov.house !== undefined ? Number(ov.house) : 0;
+    const debtPlan = ov.debts !== undefined ? Number(ov.debts) : p.debts;
+
+    const mOps = journal.filter(j => mIdxFromDate(j.date) === p.m && !j.isInit);
+    const factInc = mOps.filter(j => j.type === 'income').reduce((s, x) => s + x.amount, 0);
+    const factHouse = mOps.filter(j => j.type === 'expense').reduce((s, x) => s + x.amount, 0);
+
+    const baseInc = factInc > 0 ? factInc : incPlan;
+    const houseLim = p.freeMode ? 0 : (fixedHouse > 0 ? fixedHouse : Math.round(baseInc * (pct / 100)));
+
+    const mChecks = checklist.filter(c => c.month === p.m);
+    const shortfall = mChecks.reduce((s, c) => c.done && c.paid < c.amount ? s + (c.amount - c.paid) : s, 0);
+    const prevCarry = carryShortfall;
+    carryShortfall = shortfall;
+
+    return {
+      ...p, incPlan, factInc, rent, pct, fixedHouse, houseLim, factHouse,
+      debtPlan, prevCarry, shortfall
+    };
+  });
+
+  state = { debts, checklist, journal, plan };
+  renderAll();
+  if (typeof window.renderFeatures === 'function') window.renderFeatures();
+}
+
+function renderAll() {
+  const tot = state.debts.reduce((s, d) => s + d.remaining, 0);
+  const initTot = state.debts.reduce((s, d) => s + d.initial, 0);
+  const pct = initTot > 0 ? Math.min(100, Math.round(((initTot - tot) / initTot) * 100)) : 0;
+  const cash = state.journal.reduce((s, j) => s + (j.type === 'income' ? j.amount : -j.amount), 0);
+  const act = state.debts.filter(d => d.remaining > 1).length;
+
+  document.getElementById('tot-debt').textContent = fmt(tot);
+  document.getElementById('pct-txt').textContent = pct + '% закрито';
+  document.getElementById('bar-fill').style.width = pct + '%';
+  document.getElementById('init-txt').textContent = 'Стартова сума боргів: ' + fmt(initTot);
+  const cv = document.getElementById('cash-v');
+  cv.textContent = fmt(cash);
+  cv.className = 'stat-v ' + (cash >= 0 ? 'green' : 'red');
+  document.getElementById('act-v').textContent = act;
+  document.getElementById('h-sub').textContent = `Каса: ${fmt(cash)} · Борги: ${fmt(tot)}`;
+
+  const pCur = state.plan[curM] || state.plan[0];
+  const al = document.getElementById('over-alert');
+  if (!pCur.freeMode && pCur.factHouse > pCur.houseLim) {
+    al.textContent = `⚠️ Переліміт побуту (${MONTHS[curM]}): витрачено ${fmt(pCur.factHouse)} при ліміті ${fmt(pCur.houseLim)} (+${fmt(pCur.factHouse - pCur.houseLim)})`;
+    al.classList.add('show');
+  } else {
+    al.classList.remove('show');
+  }
+
+  document.getElementById('lim-title').textContent = `Побут (${MONTHS[curM]})`;
+  if (pCur.freeMode) {
+    document.getElementById('lim-v').textContent = fmt(pCur.factHouse);
+    document.getElementById('lim-sub').textContent = 'Вільний режим без лімітів (грудень)';
+  } else {
+    const over = pCur.factHouse > pCur.houseLim;
+    document.getElementById('lim-v').innerHTML = `<span class="${over ? 'red' : 'green'}">${fmt(pCur.factHouse)}</span> / ${fmt(pCur.houseLim)}`;
+    document.getElementById('lim-sub').textContent = `Ставка ${pCur.pct}% від доходу · Залишок: ${fmt(Math.max(0, pCur.houseLim - pCur.factHouse))}`;
+  }
+
+  const next = state.checklist.filter(c => !c.done).slice(0, 5);
+  document.getElementById('next-pay').innerHTML = next.length ? next.map(c => `
+    <div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)" onclick="openChkModal('${c.id}')">
+      <div><div style="font-weight:600;font-size:.88rem">${c.name}</div><div class="muted">${c.date} · ${c.purpose}</div></div>
+      <div style="font-weight:700" class="${c.isClose ? 'orange' : ''}">${fmt(c.amount)}</div>
+    </div>`).join('') : '<div class="muted">Усі платежі виконано 🎉</div>';
+
+  const sDebts = [...state.debts].sort((a, b) => (a.remaining < 1) - (b.remaining < 1) || a.priority - b.priority);
+  document.getElementById('debts-list').innerHTML = sDebts.map(d => {
+    const cl = d.remaining < 1;
+    return `<div class="debt-item ${cl ? 'closed' : (d.priority === 1 ? 'p1' : d.priority === 2 ? 'p2' : '')}">
+      <div class="row">
+        <div><div style="font-weight:700">${d.name}</div><div class="muted">${d.bank} · ${d.note}</div></div>
+        <div style="text-align:right">
+          <div style="font-weight:700" class="${cl ? 'green' : ''}">${cl ? 'Закрито' : fmt(d.remaining)}</div>
+          <button class="btn-ico" onclick="openDebtModal(${d.id})">✎</button>
+        </div>
+      </div>
+      ${!cl ? `<div class="muted" style="margin-top:6px;font-size:.78rem">Старт: ${fmt(d.initial)} · Мін. платіж: ${d.min}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  document.getElementById('m-tabs').innerHTML = MONTHS.map((m, i) => {
+    const cnt = state.checklist.filter(c => c.month === i && !c.done).length;
+    return `<div class="tab ${i === curM ? 'active' : ''}" onclick="setM(${i})">${m.split(' ')[0]}${i > 0 ? ' (' + cnt + ')' : ''}</div>`;
+  }).join('');
+
+  const cItems = state.checklist.filter(c => c.month === curM);
+  document.getElementById('chk-list').innerHTML = cItems.length ? cItems.map(c => `
+    <div class="check-item ${c.done ? 'done' : ''}" onclick="openChkModal('${c.id}')">
+      <div class="chk"></div>
+      <div style="flex:1">
+        <div class="muted" style="font-size:.75rem">${c.date}</div>
+        <div style="font-weight:600;font-size:.9rem">${c.name}</div>
+        <div class="muted" style="font-size:.78rem">${c.purpose}${c.done && c.paid !== c.amount ? ` (сплачено ${fmt(c.paid)} з ${fmt(c.amount)})` : ''}</div>
+      </div>
+      <div style="font-weight:700" class="${c.isClose ? 'orange' : ''}">${fmt(c.done ? c.paid : c.amount)}</div>
+    </div>`).join('') : '<div class="card muted" style="text-align:center">Немає обовʼязкових платежів на цей місяць</div>';
+
+  const jRev = [...state.journal].reverse();
+  document.getElementById('j-list').innerHTML = jRev.map(j => `
+    <div class="j-item">
+      <div>
+        <div style="font-weight:600">${j.category} ${j.who === 'wife' ? '👩' : ''}</div>
+        <div class="muted">${j.date}${j.comment ? ' · ' + j.comment : ''}</div>
+      </div>
+      <div style="display:flex;align-items:center">
+        <span style="font-weight:700;margin-right:6px" class="${j.type === 'income' ? 'green' : 'red'}">${j.type === 'income' ? '+' : '-'}${fmt(j.amount)}</span>
+        ${!j.isCheck ? `<button class="btn-ico" onclick="openOpModal('${j.id}')">✎</button><button class="btn-ico" style="color:var(--red)" onclick="delOp('${j.id}')">✕</button>` : ''}
+      </div>
+    </div>`).join('');
+
+  document.getElementById('plan-list').innerHTML = state.plan.map(p => {
+    if (p.freeMode) {
+      return `<div class="card">
+        <div class="row"><b>${MONTHS[p.m]}</b><span class="badge b-free">Вільний облік</span></div>
+        <div class="muted" style="margin-top:8px">Доходи: ${fmt(p.factInc)} · Витрати: ${fmt(p.factHouse)}</div>
+      </div>`;
+    }
+    const inc = p.factInc > 0 ? p.factInc : p.incPlan;
+    const free = inc - p.rent - p.houseLim - p.debtPlan - p.prevCarry;
+    const over = p.factHouse > p.houseLim;
+    return `<div class="card">
+      <div class="row">
+        <div><b>${MONTHS[p.m]}</b> ${over ? '<span class="badge b-over">Переліміт</span>' : ''}</div>
+        <div><span class="${free >= 0 ? 'green' : 'red'}" style="font-weight:700;margin-right:6px">${free >= 0 ? '+' : ''}${fmt(free)}</span><button class="btn-sm" onclick="openLimModal(${p.m})">✎</button></div>
+      </div>
+      <div class="muted" style="margin-top:8px;line-height:1.55">
+        Дохід (${p.factInc > 0 ? 'факт' : 'план'}): <b>${fmt(inc)}</b> · Квартира: ${fmt(p.rent)}<br>
+        Побут (${p.pct}%): <b>${fmt(p.factHouse)}</b> / ${fmt(p.houseLim)} · Борги: <b>${fmt(p.debtPlan)}</b>
+        ${p.prevCarry > 0 ? `<br><span class="orange">Перенесена недоплата з мин. міс.: -${fmt(p.prevCarry)}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function go(s) {
+  document.querySelectorAll('.screen').forEach(x => x.classList.remove('active'));
+  document.getElementById('sc-' + s).classList.add('active');
+  document.querySelectorAll('.nav-i').forEach(x => x.classList.toggle('active', x.dataset.s === s));
+}
+function setM(i) { curM = i; renderAll(); }
+function closeM(id) { document.getElementById(id).classList.remove('show'); }
+
+function fillCats(selVal) {
+  const t = document.getElementById('op-type').value;
+  const sel = document.getElementById('op-cat');
+  const list = t === 'income' ? INCOME_CATEGORIES : t === 'expense' ? EXPENSE_CATEGORIES : state.debts.map(d => d.name);
+  sel.innerHTML = list.map(x => `<option value="${x}">${x}</option>`).join('');
+  if (selVal) sel.value = selVal;
+}
+
+function openOpModal(id) {
+  document.getElementById('op-edit-id').value = id || '';
+  if (id) {
+    const j = state.journal.find(x => x.id === id);
+    if (!j) return;
+    document.getElementById('op-m-title').textContent = 'Редагувати запис';
+    document.getElementById('op-type').value = j.type;
+    fillCats(j.category);
+    document.getElementById('op-amt').value = j.amount;
+    document.getElementById('op-date').value = j.date;
+    document.getElementById('op-comm').value = j.comment || '';
+  } else {
+    document.getElementById('op-m-title').textContent = 'Нова операція';
+    document.getElementById('op-type').value = 'expense';
+    fillCats();
+    document.getElementById('op-amt').value = '';
+    document.getElementById('op-date').value = today();
+    document.getElementById('op-comm').value = '';
+  }
+  document.getElementById('m-op').classList.add('show');
+}
+
+function saveOp() {
+  const id = document.getElementById('op-edit-id').value;
+  const type = document.getElementById('op-type').value;
+  const category = document.getElementById('op-cat').value;
+  const amount = parseFloat(document.getElementById('op-amt').value);
+  const date = document.getElementById('op-date').value.trim() || today();
+  const comment = document.getElementById('op-comm').value.trim();
+  if (!amount || amount <= 0) { toast('Введи суму', 'err'); return; }
+  const debt = type === 'debt' ? state.debts.find(d => d.name === category) : null;
+  const key = id || ('j' + Date.now());
+  const payload = { date, type, category, amount, comment, debtId: debt ? debt.id : null, who: curUser };
+
+  if (id && INITIAL_JOURNAL.some(x => x.id === id)) {
+    const idx = INITIAL_JOURNAL.findIndex(x => x.id === id);
+    INITIAL_JOURNAL[idx] = { ...INITIAL_JOURNAL[idx], ...payload };
+    rebuild();
+  } else {
+    db.ref('ops/' + key).set(payload);
+  }
+  closeM('m-op');
+
+  if (curUser === 'wife') {
+    if (type === 'income') toast('❤️ Люблю тебе! Дякую за поповнення!', 'love');
+    else toast('😠 Ну от, знову витрати!', 'err');
+  } else {
+    toast('Збережено');
+  }
+}
+
+function delOp(id) {
+  if (!confirm('Скасувати цей запис?')) return;
+  if (INITIAL_JOURNAL.some(x => x.id === id)) {
+    const idx = INITIAL_JOURNAL.findIndex(x => x.id === id);
+    INITIAL_JOURNAL.splice(idx, 1);
+    rebuild();
+  } else {
+    db.ref('ops/' + id).remove();
+  }
+  toast('Запис скасовано');
+}
+
+function openChkModal(id) {
+  const c = state.checklist.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('chk-id').value = id;
+  document.getElementById('chk-m-title').textContent = c.name;
+  document.getElementById('chk-m-info').textContent = `Дата: ${c.date} · План: ${fmt(c.amount)} (${c.purpose})`;
+  document.getElementById('chk-amt').value = c.done ? c.paid : c.amount;
+  document.getElementById('chk-del-btn').style.display = c.done ? 'block' : 'none';
+  document.getElementById('m-chk').classList.add('show');
+}
+
+function saveChk() {
+  const id = document.getElementById('chk-id').value;
+  const amount = parseFloat(document.getElementById('chk-amt').value);
+  if (!amount || amount <= 0) { toast('Введи суму', 'err'); return; }
+  db.ref('checks/' + id).set({ amount, date: today() });
+  closeM('m-chk');
+  toast('Оплату зафіксовано');
+}
+
+function delChk() {
+  const id = document.getElementById('chk-id').value;
+  db.ref('checks/' + id).remove();
+  closeM('m-chk');
+  toast('Оплату скасовано');
+}
+
+function openLimModal(m) {
+  const p = state.plan[m];
+  document.getElementById('lim-m-idx').value = m;
+  document.getElementById('lim-m-title').textContent = 'Ліміти: ' + MONTHS[m];
+  document.getElementById('lim-inc').value = p.incPlan;
+  document.getElementById('lim-rent').value = p.rent;
+  document.getElementById('lim-pct').value = p.pct;
+  document.getElementById('lim-house').value = p.fixedHouse;
+  document.getElementById('lim-debt').value = p.debtPlan;
+  document.getElementById('m-lim').classList.add('show');
+}
+
+function saveLim() {
+  const m = document.getElementById('lim-m-idx').value;
+  db.ref('limits/' + m).set({
+    income: parseFloat(document.getElementById('lim-inc').value) || 0,
+    rent: parseFloat(document.getElementById('lim-rent').value) || 0,
+    pct: parseFloat(document.getElementById('lim-pct').value) || 18.5,
+    house: parseFloat(document.getElementById('lim-house').value) || 0,
+    debts: parseFloat(document.getElementById('lim-debt').value) || 0
+  });
+  closeM('m-lim');
+  toast('План оновлено');
+}
+
+function openDebtModal(id) {
+  const d = state.debts.find(x => x.id === id);
+  document.getElementById('debt-id').value = id;
+  document.getElementById('debt-m-title').textContent = d.name;
+  document.getElementById('debt-init').value = d.initial;
+  document.getElementById('m-debt').classList.add('show');
+}
+
+function saveDebt() {
+  const id = document.getElementById('debt-id').value;
+  const val = parseFloat(document.getElementById('debt-init').value);
+  if (isNaN(val) || val < 0) return;
+  db.ref('debtOv/' + id).set(val);
+  closeM('m-debt');
+  toast('Суму боргу оновлено');
+}
+
+db.ref('checks').on('value', s => { checks = s.val() || {}; rebuild(); });
+db.ref('ops').on('value', s => { ops = s.val() || {}; rebuild(); });
+db.ref('limits').on('value', s => { limOv = s.val() || {}; rebuild(); });
+db.ref('debtOv').on('value', s => { debtOv = s.val() || {}; rebuild(); });
+</script>
+<script src="features.js"></script>
+</body>
+</html>
