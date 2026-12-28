@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0f172a">
   <meta name="description" content="Бюджет 2027 — керування боргами">
   <title>Бюджет 2027</title>
+  <meta name="claude:search" content="Мобільний трекер бюджету та боргів українською в темному оформленні. Показує борги, чек-лист платежів, журнал доходів і витрат та план по місяцях.">
   <style>
     :root {
       --bg: #0f172a;
@@ -42,21 +43,9 @@
       backdrop-filter: blur(12px);
       padding: 14px 16px 10px;
       border-bottom: 1px solid #1e293b;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
     }
     .header h1 { font-size: 1.25rem; font-weight: 700; }
     .header .sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-    .sync-badge {
-      font-size: 0.7rem;
-      padding: 4px 8px;
-      border-radius: 99px;
-      background: #1e293b;
-      color: var(--muted);
-      border: 1px solid #334155;
-    }
-    .sync-badge.online { color: #4ade80; border-color: #166534; background: #0f1f15; }
     .container { padding: 12px 14px 20px; max-width: 520px; margin: 0 auto; }
 
     /* Cards */
@@ -246,6 +235,7 @@
     .btn:active { transform: scale(0.98); }
     .btn-primary { background: var(--accent); color: #052e16; }
     .btn-secondary { background: var(--card2); color: var(--text); margin-top: 8px; }
+    .btn-danger { background: #7f1d1d; color: #fecaca; }
 
     /* Bottom nav */
     .bottom-nav {
@@ -340,8 +330,6 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      position: fixed;
-      inset: 0;
       background: rgba(0,0,0,0.7);
       z-index: 150;
       display: none;
@@ -371,11 +359,8 @@
 </head>
 <body>
   <div class="header">
-    <div>
-      <h1>Бюджет 2027</h1>
-      <div class="sub" id="header-sub">План закриття боргів</div>
-    </div>
-    <div class="sync-badge" id="sync-status">Синхронізація...</div>
+    <h1>Бюджет 2027</h1>
+    <div class="sub" id="header-sub">План закриття боргів</div>
   </div>
 
   <div class="container">
@@ -500,17 +485,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getDatabase, ref, set, onValue } from "https://gstatic.com";
-
-    const firebaseConfig = {
-      databaseURL: "https://bild-accc3-default-rtdb.firebaseio.com"
-	};
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    const stateRef = ref(db, 'budget2027_shared');
-
+  <script>
+    // ========== INITIAL DATA ==========
     const INITIAL_DEBTS = [
       { id: 1, bank: 'Monobank', name: 'Mono 5000 (14д)', initial: 5000, remaining: 5000, minPay: 210, rate: 9.0, priority: 1, note: '15 грн/день; закриття 21.01', due: '21.01' },
       { id: 2, bank: 'Monobank', name: 'Mono 5000 (30д)', initial: 5000, remaining: 5000, minPay: 750, rate: 15.0, priority: 1, note: '25 грн/день; закриття 25.01', due: '25.01' },
@@ -536,7 +512,9 @@
       'Вересень 2027', 'Жовтень 2027', 'Листопад 2027'
     ];
 
+    // Checklist data (simplified key payments from Excel)
     const INITIAL_CHECKLIST = [
+      // Січень
       { id: 'c1', month: 0, date: '02.01', name: 'Mono 13500 (30д)', purpose: 'Продовження %', amount: 1215, debtId: 5 },
       { id: 'c2', month: 0, date: '05.01', name: 'Mono 5000 (14д)', purpose: 'Продовження %', amount: 210, debtId: 1 },
       { id: 'c3', month: 0, date: '08.01', name: 'А-Банк Готівка 1', purpose: 'Обовʼязковий платіж', amount: 3487.13, debtId: 7 },
@@ -545,3 +523,462 @@
       { id: 'c6', month: 0, date: '11.01', name: 'Mono Розстр. 50к', purpose: 'Плановий платіж (1/2)', amount: 5116.67, debtId: 8 },
       { id: 'c7', month: 0, date: '11.01', name: 'А-Банк Готівка 2', purpose: 'Обовʼязковий платіж', amount: 8192.88, debtId: 6 },
       { id: 'c8', month: 0, date: '12.01', name: 'Квартира', purpose: 'Оренда (250 €)', amount: 12175, debtId: null },
+      { id: 'c9', month: 0, date: '12.01', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c10', month: 0, date: '18.01', name: 'ПУМБ Частинами', purpose: 'Плановий (1/5)', amount: 3427.78, debtId: 9 },
+      { id: 'c11', month: 0, date: '18.01', name: 'Ідея Банк', purpose: 'Мін. платіж', amount: 2700, debtId: 11 },
+      { id: 'c12', month: 0, date: '21.01', name: 'Mono 5000 (14д)', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 5240, debtId: 1, isClose: true },
+      { id: 'c13', month: 0, date: '25.01', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c14', month: 0, date: '25.01', name: 'Mono 5000 (30д)', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 5750, debtId: 2, isClose: true },
+      { id: 'c15', month: 0, date: '27.01', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c16', month: 0, date: '28.01', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c17', month: 0, date: '28.01', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c18', month: 0, date: '28.01', name: 'ПУМБ всеМОЖУ', purpose: 'Мін. платіж', amount: 4500, debtId: 10 },
+      { id: 'c19', month: 0, date: '31.01', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      // Лютий (ключові)
+      { id: 'c20', month: 1, date: '01.02', name: 'Mono 13500 (30д)', purpose: 'Продовження %', amount: 1215, debtId: 5 },
+      { id: 'c21', month: 1, date: '07.02', name: 'Mono 10000 (14д)', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 10870, debtId: 3, isClose: true },
+      { id: 'c22', month: 1, date: '08.02', name: 'А-Банк Готівка 1', purpose: 'Обовʼязковий', amount: 3487.13, debtId: 7 },
+      { id: 'c23', month: 1, date: '10.02', name: 'Mono 6500 (30д)', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 6900, debtId: 4, isClose: true },
+      { id: 'c24', month: 1, date: '11.02', name: 'Mono Розстр. 50к', purpose: 'ФІНАЛЬНИЙ — ЗАКРИТО', amount: 3446.63, debtId: 8, isClose: true },
+      { id: 'c25', month: 1, date: '11.02', name: 'А-Банк Готівка 2', purpose: 'Обовʼязковий', amount: 8192.88, debtId: 6 },
+      { id: 'c26', month: 1, date: '12.02', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c27', month: 1, date: '12.02', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c28', month: 1, date: '18.02', name: 'ПУМБ Частинами', purpose: 'Плановий (2/5)', amount: 3427.78, debtId: 9 },
+      { id: 'c29', month: 1, date: '18.02', name: 'Ідея Банк', purpose: 'Мін. платіж', amount: 2700, debtId: 11 },
+      { id: 'c30', month: 1, date: '25.02', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c31', month: 1, date: '25.02', name: 'Mono 13500 (30д)', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 14472, debtId: 5, isClose: true },
+      { id: 'c32', month: 1, date: '27.02', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c33', month: 1, date: '28.02', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c34', month: 1, date: '28.02', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c35', month: 1, date: '28.02', name: 'ПУМБ всеМОЖУ', purpose: 'Мін. платіж', amount: 4500, debtId: 10 },
+      { id: 'c36', month: 1, date: '28.02', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      // Березень+ (скорочено ключові)
+      { id: 'c37', month: 2, date: '08.03', name: 'А-Банк Готівка 1', purpose: 'Обовʼязковий', amount: 3487.13, debtId: 7 },
+      { id: 'c38', month: 2, date: '11.03', name: 'А-Банк Готівка 2', purpose: 'Обовʼязковий + 31000 у тіло', amount: 39192.88, debtId: 6 },
+      { id: 'c39', month: 2, date: '12.03', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c40', month: 2, date: '12.03', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c41', month: 2, date: '18.03', name: 'ПУМБ Частинами', purpose: 'Плановий (3/5)', amount: 3427.78, debtId: 9 },
+      { id: 'c42', month: 2, date: '18.03', name: 'Ідея Банк', purpose: 'Мін. платіж', amount: 2700, debtId: 11 },
+      { id: 'c43', month: 2, date: '25.03', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c44', month: 2, date: '27.03', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c45', month: 2, date: '28.03', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c46', month: 2, date: '28.03', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c47', month: 2, date: '28.03', name: 'ПУМБ всеМОЖУ', purpose: 'Мін. платіж', amount: 4500, debtId: 10 },
+      { id: 'c48', month: 2, date: '31.03', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      // Квітень
+      { id: 'c49', month: 3, date: '08.04', name: 'А-Банк Готівка 1', purpose: 'Обовʼязковий', amount: 3487.13, debtId: 7 },
+      { id: 'c50', month: 3, date: '11.04', name: 'А-Банк Готівка 2', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 39592.88, debtId: 6, isClose: true },
+      { id: 'c51', month: 3, date: '12.04', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c52', month: 3, date: '12.04', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c53', month: 3, date: '18.04', name: 'ПУМБ Частинами', purpose: 'Плановий (4/5)', amount: 3427.78, debtId: 9 },
+      { id: 'c54', month: 3, date: '18.04', name: 'Ідея Банк', purpose: 'Мін. платіж', amount: 2700, debtId: 11 },
+      { id: 'c55', month: 3, date: '25.04', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c56', month: 3, date: '27.04', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c57', month: 3, date: '28.04', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c58', month: 3, date: '28.04', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c59', month: 3, date: '28.04', name: 'ПУМБ всеМОЖУ', purpose: 'Мін. платіж', amount: 4500, debtId: 10 },
+      { id: 'c60', month: 3, date: '30.04', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      // Травень
+      { id: 'c61', month: 4, date: '08.05', name: 'А-Банк Готівка 1', purpose: 'Обовʼязковий + 39000 у тіло', amount: 42487.13, debtId: 7 },
+      { id: 'c62', month: 4, date: '12.05', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c63', month: 4, date: '12.05', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c64', month: 4, date: '18.05', name: 'ПУМБ Частинами', purpose: 'ФІНАЛЬНИЙ 5-й — ЗАКРИТО', amount: 3427.78, debtId: 9, isClose: true },
+      { id: 'c65', month: 4, date: '18.05', name: 'Ідея Банк', purpose: 'Мін. платіж', amount: 2700, debtId: 11 },
+      { id: 'c66', month: 4, date: '25.05', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c67', month: 4, date: '27.05', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c68', month: 4, date: '28.05', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c69', month: 4, date: '28.05', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c70', month: 4, date: '28.05', name: 'ПУМБ всеМОЖУ', purpose: 'Мін. платіж', amount: 4500, debtId: 10 },
+      { id: 'c71', month: 4, date: '31.05', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      // Червень
+      { id: 'c72', month: 5, date: '08.06', name: 'А-Банк Готівка 1', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 31487.13, debtId: 7, isClose: true },
+      { id: 'c73', month: 5, date: '12.06', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c74', month: 5, date: '12.06', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c75', month: 5, date: '18.06', name: 'Ідея Банк', purpose: 'Мін. платіж', amount: 2700, debtId: 11 },
+      { id: 'c76', month: 5, date: '25.06', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c77', month: 5, date: '27.06', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c78', month: 5, date: '28.06', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c79', month: 5, date: '28.06', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c80', month: 5, date: '28.06', name: 'ПУМБ всеМОЖУ', purpose: 'Мін + 14500 у тіло', amount: 19000, debtId: 10 },
+      { id: 'c81', month: 5, date: '30.06', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      // Липень–Листопад (основні)
+      { id: 'c82', month: 6, date: '12.07', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c83', month: 6, date: '12.07', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c84', month: 6, date: '18.07', name: 'Ідея Банк', purpose: 'Мін. платіж', amount: 2700, debtId: 11 },
+      { id: 'c85', month: 6, date: '25.07', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c86', month: 6, date: '27.07', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c87', month: 6, date: '28.07', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c88', month: 6, date: '28.07', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c89', month: 6, date: '28.07', name: 'ПУМБ всеМОЖУ', purpose: 'Мін + 46000 у тіло', amount: 50500, debtId: 10 },
+      { id: 'c90', month: 6, date: '31.07', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      { id: 'c91', month: 7, date: '12.08', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c92', month: 7, date: '12.08', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c93', month: 7, date: '18.08', name: 'Ідея Банк', purpose: 'Мін + 25000 у тіло', amount: 27700, debtId: 11 },
+      { id: 'c94', month: 7, date: '25.08', name: 'Приват Картка', purpose: 'Мін. платіж', amount: 1600, debtId: 12 },
+      { id: 'c95', month: 7, date: '27.08', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c96', month: 7, date: '28.08', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c97', month: 7, date: '28.08', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c98', month: 7, date: '28.08', name: 'ПУМБ всеМОЖУ', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 21000, debtId: 10, isClose: true },
+      { id: 'c99', month: 7, date: '31.08', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      { id: 'c100', month: 8, date: '12.09', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c101', month: 8, date: '12.09', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c102', month: 8, date: '18.09', name: 'Ідея Банк', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 21500, debtId: 11, isClose: true },
+      { id: 'c103', month: 8, date: '25.09', name: 'Приват Картка', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 31000, debtId: 12, isClose: true },
+      { id: 'c104', month: 8, date: '27.09', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c105', month: 8, date: '28.09', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c106', month: 8, date: '28.09', name: 'А-Банк Bolt', purpose: 'Мін. платіж', amount: 900, debtId: 14 },
+      { id: 'c107', month: 8, date: '30.09', name: 'Mono Картка', purpose: 'Мін. платіж', amount: 2200, debtId: 13 },
+      { id: 'c108', month: 9, date: '12.10', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c109', month: 9, date: '12.10', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c110', month: 9, date: '27.10', name: 'Mono Розстр. 24м', purpose: 'Плановий', amount: 2214.33, debtId: 15 },
+      { id: 'c111', month: 9, date: '28.10', name: 'NovaPay', purpose: 'Мін. платіж', amount: 250, debtId: 16 },
+      { id: 'c112', month: 9, date: '28.10', name: 'А-Банк Bolt', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 21000, debtId: 14, isClose: true },
+      { id: 'c113', month: 9, date: '31.10', name: 'Mono Картка', purpose: 'ПОВНЕ ЗАКРИТТЯ', amount: 36500, debtId: 13, isClose: true },
+      { id: 'c114', month: 10, date: '12.11', name: 'Квартира', purpose: 'Оренда', amount: 12175, debtId: null },
+      { id: 'c115', month: 10, date: '12.11', name: 'Комунальні', purpose: 'Комуналка', amount: 2500, debtId: null },
+      { id: 'c116', month: 10, date: '27.11', name: 'Mono Розстр. 24м', purpose: 'ПОВНЕ ДОСТРОКОВЕ ЗАКРИТТЯ', amount: 21500, debtId: 15, isClose: true },
+      { id: 'c117', month: 10, date: '28.11', name: 'NovaPay', purpose: 'ФІНАЛЬНЕ ЗАКРИТТЯ — УСІ БОРГИ ЗАКРИТО!', amount: 4484.08, debtId: 16, isClose: true }
+    ];
+
+    const INITIAL_JOURNAL = [
+      { id: 'j1', date: '27.12.2026', month: 0, type: 'income', category: 'Зарплата', amount: 14000, comment: 'Початковий залишок на руках' },
+      { id: 'j2', date: '27.12.2026', month: 0, type: 'expense', category: 'Продукти', amount: 1340, comment: 'Аналізи' },
+      { id: 'j3', date: '27.12.2026', month: 0, type: 'expense', category: 'Продукти', amount: 700, comment: 'Ліф і труси' },
+      { id: 'j4', date: '27.12.2026', month: 0, type: 'expense', category: 'Сигарети', amount: 500, comment: '' }
+    ];
+
+    const EXPENSE_CATEGORIES = ['Продукти', 'Сигарети', 'Транспорт', 'Здоровʼя', 'Одяг', 'Розваги', 'Інше'];
+    const INCOME_CATEGORIES = ['Зарплата', 'Підробіток', 'Інше'];
+
+    // ========== STATE (shared) ==========
+    // Only checks and manual operations are stored; debts and journal are derived from them.
+    let state = { debts: [], checklist: [], journal: [], currentMonth: 0 };
+    let db = null, checks = {}, ops = {};
+    const ready = { checks: false, ops: false };
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+
+    function rebuild() {
+      state.debts = INITIAL_DEBTS.map(d => ({ ...d }));
+      state.checklist = INITIAL_CHECKLIST.map(c => ({ ...c, done: !!checks[c.id] }));
+      const events = [
+        ...Object.entries(checks).map(([id, v]) => {
+          const c = INITIAL_CHECKLIST.find(x => x.id === id);
+          return c && { at: v.at, date: v.date, type: c.debtId ? 'debt' : 'expense', category: c.name,
+            amount: c.amount, comment: c.purpose, debtId: c.debtId, isClose: c.isClose, part: 0.4 };
+        }),
+        ...Object.values(ops).map(o => ({ ...o, amount: Number(o.amount) || 0, part: 1 }))
+      ].filter(Boolean).sort((a, b) => a.at - b.at);
+      events.forEach(e => {
+        const d = state.debts.find(x => x.id === e.debtId);
+        if (d) d.remaining = e.isClose ? 0 : Math.max(0, d.remaining - e.amount * e.part);
+      });
+      state.journal = [...INITIAL_JOURNAL, ...events];
+      renderAll();
+    }
+
+    async function migrate() {
+      let old;
+      try {
+        if (localStorage.getItem('budget2027_moved')) return;
+        old = JSON.parse(localStorage.getItem('budget2027_v1'));
+      } catch (e) { return; }
+      if (!old || !old.journal) return;
+      for (const [i, j] of old.journal.entries()) {
+        const at = Number(String(j.id).slice(1)) || i;
+        if (j.checkId) {
+          if (!checks[j.checkId]) await db.doc('checks/' + j.checkId).set({ at, date: j.date });
+        } else if (!INITIAL_JOURNAL.some(x => x.id === j.id) && !ops[j.id]) {
+          await db.doc('ops/' + j.id).set({ at, date: j.date, type: j.type, category: j.category,
+            amount: j.amount, comment: j.comment || '', debtId: j.debtId ?? null });
+        }
+      }
+      try { localStorage.setItem('budget2027_moved', '1'); } catch (e) {}
+    }
+
+    async function connect() {
+      db = window.claude ? await window.claude.use('db') : null;
+      if (!db) { showToast('Немає зв’язку зі спільними даними', true); return; }
+      let moved = false;
+      const listen = (name, apply) => db.collection(name).onSnapshot(snap => {
+        const all = {};
+        snap.docs.forEach(d => all[d.id] = d.data());
+        apply(all);
+        if (!snap.metadata || !snap.metadata.fromCache) ready[name] = true;
+        rebuild();
+        if (!moved && ready.checks && ready.ops) {
+          moved = true;
+          migrate().catch(() => showToast('Старі записи не перенеслися', true));
+        }
+      }, () => showToast('Помилка завантаження', true));
+      listen('checks', v => checks = v);
+      listen('ops', v => ops = v);
+    }
+
+    function canSave() {
+      const ok = db && ready.checks && ready.ops;
+      if (!ok) showToast('Дані ще завантажуються', true);
+      return ok;
+    }
+    const failed = () => showToast('Не збереглося', true);
+
+    // ========== HELPERS ==========
+    function fmt(n) {
+      return Math.round(n).toLocaleString('uk-UA') + ' ₴';
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast show' + (isError ? ' error' : '');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    function getCash() {
+      let cash = 0;
+      state.journal.forEach(j => {
+        if (j.type === 'income') cash += j.amount;
+        else cash -= j.amount;
+      });
+      return cash;
+    }
+
+    function getTotalDebt() {
+      return state.debts.reduce((s, d) => s + d.remaining, 0);
+    }
+
+    function getInitialTotal() {
+      return INITIAL_DEBTS.reduce((s, d) => s + d.initial, 0);
+    }
+
+    // ========== RENDER ==========
+    function renderHome() {
+      const total = getTotalDebt();
+      const initial = getInitialTotal();
+      const pct = initial > 0 ? Math.min(100, Math.round(((initial - total) / initial) * 100)) : 0;
+      const cash = getCash();
+      const active = state.debts.filter(d => d.remaining > 1).length;
+
+      document.getElementById('total-debt').textContent = fmt(total);
+      document.getElementById('progress-fill').style.width = pct + '%';
+      document.getElementById('progress-pct').textContent = pct + '%';
+      document.getElementById('cash-now').textContent = fmt(cash);
+      document.getElementById('cash-now').className = 'stat-value ' + (cash >= 0 ? 'green' : 'red');
+      document.getElementById('active-count').textContent = active;
+      document.getElementById('header-sub').textContent = `Каса: ${fmt(cash)} · Борги: ${fmt(total)}`;
+
+      // Next payments
+      const pending = state.checklist
+        .filter(c => !c.done && c.month >= state.currentMonth)
+        .sort((a, b) => {
+          if (a.month !== b.month) return a.month - b.month;
+          return a.date.localeCompare(b.date);
+        })
+        .slice(0, 5);
+
+      const box = document.getElementById('next-payments');
+      if (pending.length === 0) {
+        box.innerHTML = '<div class="muted">Усі найближчі платежі виконано 🎉</div>';
+      } else {
+        box.innerHTML = pending.map(c => `
+          <div class="row" style="padding:8px 0;border-bottom:1px solid #334155">
+            <div>
+              <div style="font-weight:600;font-size:0.9rem">${c.name}</div>
+              <div class="muted">${c.date} · ${c.purpose}</div>
+            </div>
+            <div class="check-amount ${c.isClose ? 'orange' : ''}">${fmt(c.amount)}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderDebts() {
+      const sorted = [...state.debts].sort((a, b) => {
+        if (a.remaining < 1 && b.remaining >= 1) return 1;
+        if (b.remaining < 1 && a.remaining >= 1) return -1;
+        return a.priority - b.priority || a.id - b.id;
+      });
+
+      document.getElementById('debts-list').innerHTML = sorted.map(d => {
+        const closed = d.remaining < 1;
+        const pClass = closed ? 'closed' : (d.priority === 1 ? 'priority-high' : d.priority === 2 ? 'priority-mid' : '');
+        return `
+          <div class="debt-item ${pClass}">
+            <div class="row">
+              <div>
+                <div class="debt-name">${d.name}</div>
+                <div class="debt-bank">${d.bank} · ${d.note}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="debt-amount ${closed ? 'green' : ''}">${closed ? '0 ₴' : fmt(d.remaining)}</div>
+                <span class="badge ${closed ? 'badge-closed' : 'badge-active'}">${closed ? 'Закрито' : 'Активний'}</span>
+              </div>
+            </div>
+            ${!closed ? `<div class="muted" style="margin-top:8px;font-size:0.8rem">Мін. платіж: ${fmt(d.minPay)} · Ставка: ${d.rate}%/міс</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChecklist() {
+      // Month tabs
+      const tabs = document.getElementById('month-tabs');
+      tabs.innerHTML = MONTHS.map((m, i) => {
+        const count = state.checklist.filter(c => c.month === i && !c.done).length;
+        return `<div class="month-tab ${i === state.currentMonth ? 'active' : ''}" onclick="setMonth(${i})">${m.split(' ')[0]}${count ? ` (${count})` : ''}</div>`;
+      }).join('');
+
+      const items = state.checklist.filter(c => c.month === state.currentMonth);
+      const box = document.getElementById('checklist-items');
+      if (items.length === 0) {
+        box.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>Немає платежів</div>';
+        return;
+      }
+      box.innerHTML = items.map(c => `
+        <div class="check-item ${c.done ? 'done' : ''}" onclick="toggleCheck('${c.id}')">
+          <div class="check-box"></div>
+          <div class="check-info">
+            <div class="check-date">${c.date}</div>
+            <div class="check-name">${c.name}</div>
+            <div class="check-purpose">${c.purpose}</div>
+          </div>
+          <div class="check-amount ${c.isClose ? 'orange' : ''}">${fmt(c.amount)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderJournal() {
+      const sorted = [...state.journal].reverse();
+      const box = document.getElementById('journal-list');
+      if (sorted.length === 0) {
+        box.innerHTML = '<div class="empty"><div class="empty-icon">📒</div>Журнал порожній</div>';
+        return;
+      }
+      box.innerHTML = sorted.map(j => {
+        const typeClass = j.type === 'income' ? 'journal-type-income' : j.type === 'debt' ? 'journal-type-debt' : 'journal-type-expense';
+        const sign = j.type === 'income' ? '+' : '−';
+        const color = j.type === 'income' ? 'green' : 'red';
+        return `
+          <div class="journal-item ${typeClass}">
+            <div>
+              <div style="font-weight:600">${esc(j.category)}</div>
+              <div class="muted">${esc(j.date)}${j.comment ? ' · ' + esc(j.comment) : ''}</div>
+            </div>
+            <div class="${color}" style="font-weight:700">${sign}${fmt(j.amount)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPlan() {
+      const planData = [
+        { m: 0, income: 81000, rent: 14675, house: 17590, debts: 45578.79 },
+        { m: 1, income: 92000, rent: 14675, house: 16895, debts: 60491.64 },
+        { m: 2, income: 92000, rent: 14675, house: 17590, debts: 59544.97 },
+        { m: 3, income: 92000, rent: 14675, house: 17325, debts: 59944.97 },
+        { m: 4, income: 92000, rent: 14675, house: 17590, debts: 59352.09 },
+        { m: 5, income: 92000, rent: 14675, house: 17325, debts: 59424.31 },
+        { m: 6, income: 92000, rent: 14675, house: 17590, debts: 59437.18 },
+        { m: 7, income: 92000, rent: 14675, house: 17590, debts: 59437.18 },
+        { m: 8, income: 92000, rent: 14675, house: 17325, debts: 59437.18 },
+        { m: 9, income: 92000, rent: 14675, house: 17590, debts: 59237.18 },
+        { m: 10, income: 92000, rent: 14675, house: 17325, debts: 38437.18 }
+      ];
+
+      document.getElementById('plan-list').innerHTML = planData.map(p => {
+        const free = p.income - p.rent - p.house - p.debts;
+        return `
+          <div class="card">
+            <div class="row">
+              <div style="font-weight:700">${MONTHS[p.m]}</div>
+              <div class="${free >= 0 ? 'green' : 'red'}" style="font-weight:600">${free >= 0 ? '+' : ''}${fmt(free)}</div>
+            </div>
+            <div style="margin-top:10px;font-size:0.85rem;color:var(--muted);line-height:1.6">
+              Дохід: ${fmt(p.income)} · Квартира: ${fmt(p.rent)} · Побут: ${fmt(p.house)}<br>
+              На борги: <strong style="color:var(--text)">${fmt(p.debts)}</strong>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderHome();
+      renderDebts();
+      renderChecklist();
+      renderJournal();
+      renderPlan();
+    }
+
+    // ========== ACTIONS ==========
+    function switchScreen(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.querySelector(`.nav-item[data-screen="${name}"]`).classList.add('active');
+    }
+
+    function setMonth(i) {
+      state.currentMonth = i;
+      renderChecklist();
+    }
+
+    function today() {
+      const t = new Date();
+      return `${String(t.getDate()).padStart(2,'0')}.${String(t.getMonth()+1).padStart(2,'0')}.${t.getFullYear()}`;
+    }
+
+    async function toggleCheck(id) {
+      if (!canSave()) return;
+      const ref = db.doc('checks/' + id);
+      try {
+        if (checks[id]) { await ref.delete(); showToast('Скасовано'); }
+        else { await ref.set({ at: Date.now(), date: today() }); showToast('Оплачено'); }
+      } catch (e) { failed(); }
+    }
+
+    function openAddModal() {
+      document.getElementById('add-modal').classList.add('show');
+      updateCategoryOptions();
+    }
+    function closeAddModal() {
+      document.getElementById('add-modal').classList.remove('show');
+    }
+
+    function updateCategoryOptions() {
+      const type = document.getElementById('op-type').value;
+      const sel = document.getElementById('op-category');
+      let opts = [];
+      if (type === 'income') opts = INCOME_CATEGORIES;
+      else if (type === 'expense') opts = EXPENSE_CATEGORIES;
+      else opts = state.debts.filter(d => d.remaining > 0).map(d => d.name);
+      sel.innerHTML = opts.map(o => `<option value="${o}">${o}</option>`).join('');
+    }
+    document.getElementById('op-type').addEventListener('change', updateCategoryOptions);
+
+    async function addOperation() {
+      const type = document.getElementById('op-type').value;
+      const category = document.getElementById('op-category').value;
+      const amount = parseFloat(document.getElementById('op-amount').value);
+      const comment = document.getElementById('op-comment').value.trim();
+      if (!amount || amount <= 0) { showToast('Введи суму', true); return; }
+      if (!canSave()) return;
+      const debt = type === 'debt' ? state.debts.find(d => d.name === category) : null;
+      const at = Date.now();
+      try {
+        await db.doc('ops/j' + at).set({ at, date: today(), type, category, amount, comment, debtId: debt ? debt.id : null });
+      } catch (e) { failed(); return; }
+      closeAddModal();
+      document.getElementById('op-amount').value = '';
+      document.getElementById('op-comment').value = '';
+      showToast('Додано');
+    }
+
+    // ========== INIT ==========
+    rebuild();
+    connect();
+
+    // Prevent zoom on double tap
+    document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+  </script>
+</body>
+</html>
