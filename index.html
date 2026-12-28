@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Бюджет 2027</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--border:#334155;--text:#f8fafc;--muted:#94a3b8;--primary:#3b82f6;--green:#22c55e;--red:#ef4444;--orange:#f59e0b}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding-bottom:84px;line-height:1.4}
+.header{background:var(--card);padding:16px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+.header h1{font-size:1.25rem;font-weight:700}
+.header-sub{font-size:.82rem;color:var(--muted);margin-top:2px}
+.container{padding:14px;max-width:600px;margin:0 auto}
+.screen{display:none}.screen.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.card-title{font-size:.78rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.stat-value{font-size:1.5rem;font-weight:700}
+.green{color:var(--green)}.red{color:var(--red)}.orange{color:var(--orange)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.grid-2 .card{margin-bottom:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.muted{color:var(--muted);font-size:.82rem}
+.progress-bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:10px 0 6px}
+.progress-fill{height:100%;background:var(--green);transition:width .3s}
+.alert-banner{background:rgba(239,68,68,.15);border:1px solid var(--red);color:#fca5a5;padding:10px 12px;border-radius:12px;margin-bottom:12px;font-size:.85rem;display:none}
+.alert-banner.show{display:block}
+.btn{width:100%;padding:12px;border:none;border-radius:10px;font-size:.95rem;font-weight:600;cursor:pointer;margin-top:8px}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-secondary{background:var(--border);color:var(--text)}
+.btn-sm{padding:6px 10px;font-size:.8rem;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+.btn-edit{background:rgba(59,130,246,.2);color:#60a5fa}
+.btn-del{background:rgba(239,68,68,.2);color:#f87171}
+.debt-item{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:12px;padding:12px;margin-bottom:10px}
+.debt-item.priority-high{border-left-color:var(--red)}
+.debt-item.priority-mid{border-left-color:var(--orange)}
+.debt-item.closed{border-left-color:var(--green);opacity:.7}
+.debt-name{font-weight:600;font-size:.95rem}
+.debt-bank{font-size:.8rem;color:var(--muted)}
+.debt-amount{font-weight:700;font-size:1rem}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:600;margin-top:4px}
+.badge-active{background:rgba(59,130,246,.2);color:#60a5fa}
+.badge-closed{background:rgba(34,197,94,.2);color:var(--green)}
+.badge-over{background:rgba(239,68,68,.2);color:#f87171}
+.month-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;scrollbar-width:none}
+.month-tabs::-webkit-scrollbar{display:none}
+.month-tab{padding:6px 12px;background:var(--card);border:1px solid var(--border);border-radius:20px;font-size:.82rem;white-space:nowrap;cursor:pointer;color:var(--muted)}
+.month-tab.active{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+.check-item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer}
+.check-item.done{opacity:.55}
+.check-box{width:22px;height:22px;border-radius:6px;border:2px solid var(--muted);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.check-item.done .check-box{background:var(--green);border-color:var(--green)}
+.check-item.done .check-box::after{content:"✓";color:#fff;font-weight:700;font-size:.85rem}
+.check-info{flex:1;min-width:0}
+.check-date{font-size:.75rem;color:var(--muted)}
+.check-title{font-weight:600;font-size:.92rem}
+.check-item.done .check-title{text-decoration:line-through}
+.check-purpose{font-size:.8rem;color:var(--muted)}
+.check-amount{font-weight:700;font-size:.95rem;white-space:nowrap}
+.journal-item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-left:4px solid var(--muted);border-radius:12px;padding:12px;margin-bottom:8px}
+.journal-type-income{border-left-color:var(--green)}
+.journal-type-expense{border-left-color:var(--red)}
+.journal-type-debt{border-left-color:var(--primary)}
+.journal-actions{display:flex;gap:6px;margin-left:8px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:8px 0 12px;z-index:30}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:.72rem;cursor:pointer;flex:1}
+.nav-item.active{color:var(--primary);font-weight:600}
+.nav-icon{font-size:1.2rem}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);width:100%;max-width:600px;border-radius:20px 20px 0 0;padding:20px;border-top:1px solid var(--border);max-height:90vh;overflow-y:auto}
+.modal h3{margin-bottom:14px;font-size:1.1rem}
+.modal-close{float:right;background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer}
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px}
+.form-group input,.form-group select{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:.95rem}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-100px);background:#1e293b;border:1px solid var(--green);color:#fff;padding:10px 18px;border-radius:20px;font-size:.88rem;font-weight:600;z-index:100;transition:transform .25s;box-shadow:0 4px 12px rgba(0,0,0,.4);text-align:center;max-width:90%}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.error{border-color:var(--red);background:#450a0a}
+.empty{text-align:center;padding:30px 16px;color:var(--muted);font-size:.9rem}
+.empty-icon{font-size:2rem;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Бюджет 2027</h1>
+  <div class="header-sub" id="header-sub">Синхронізація...</div>
+</div>
+<div class="container">
+  <div class="screen active" id="screen-home">
+    <div class="alert-banner" id="overlimit-banner"></div>
+    <div class="card">
+      <div class="card-title">Залишок боргів</div>
+      <div class="stat-value red" id="total-debt">—</div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <div class="row"><span class="muted">Прогрес закриття</span><span class="green" id="progress-pct" style="font-weight:600">0%</span></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title">Каса зараз</div><div class="stat-value green" id="cash-now">—</div></div>
+      <div class="card"><div class="card-title">Активних боргів</div><div class="stat-value" id="active-count">—</div></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="card-title">Ліміт побуту (поточний місяць)</div>
+          <div id="limit-stat" style="font-weight:700;font-size:1.05rem">—</div>
+        </div>
+        <button class="btn-sm btn-edit" onclick="openLimitModal(state.currentMonth)">Змінити</button>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="limit-fill" style="width:0%"></div></div>
+    </div>
+    <button class="btn btn-primary" onclick="openAddModal()" style="margin-bottom:12px">+ Додати операцію</button>
+    <div class="card"><div class="card-title">Найближчі платежі (Топ-5)</div><div id="next-payments"></div></div>
+  </div>
+  <div class="screen" id="screen-debts"><div id="debts-list"></div></div>
+  <div class="screen" id="screen-checklist">
+    <div class="month-tabs" id="month-tabs"></div>
+    <div id="checklist-items"></div>
+  </div>
+  <div class="screen" id="screen-journal">
+    <button class="btn btn-primary" onclick="openAddModal()" style="margin-bottom:12px">+ Додати операцію</button>
+    <div id="journal-list"></div>
+  </div>
+  <div class="screen" id="screen-plan"><div id="plan-list"></div></div>
+</div>
+
+<nav class="nav">
+  <div class="nav-item active" data-screen="home" onclick="switchScreen('home')"><span class="nav-icon">🏠</span>Головна</div>
+  <div class="nav-item" data-screen="debts" onclick="switchScreen('debts')"><span class="nav-icon">💳</span>Борги</div>
+  <div class="nav-item" data-screen="checklist" onclick="switchScreen('checklist')"><span class="nav-icon">✅</span>Чек-лист</div>
+  <div class="nav-item" data-screen="journal" onclick="switchScreen('journal')"><span class="nav-icon">📒</span>Журнал</div>
+  <div class="nav-item" data-screen="plan" onclick="switchScreen('plan')"><span class="nav-icon">📅</span>План</div>
+</nav>
+
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeAddModal()">✕</button>
+    <h3 id="modal-title">Нова операція</h3>
+    <input type="hidden" id="op-edit-id">
+    <div class="form-group">
+      <label>Тип</label>
+      <select id="op-type" onchange="updateCategoryOptions()">
+        <option value="income">Дохід</option>
+        <option value="expense">Витрата (побут)</option>
+        <option value="debt">Платіж по боргу</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Категорія / Борг</label><select id="op-category"></select></div>
+    <div class="form-group"><label>Сума (грн)</label><input type="number" id="op-amount" placeholder="0" inputmode="decimal"></div>
+    <div class="form-group"><label>Коментар (необов'язково)</label><input type="text" id="op-comment" placeholder="Наприклад: продукти"></div>
+    <button class="btn btn-primary" onclick="saveOperation()">Зберегти</button>
+    <button class="btn btn-secondary" onclick="closeAddModal()">Скасувати</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="limit-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeLimitModal()">✕</button>
+    <h3 id="limit-modal-title">Ліміти місяця</h3>
+    <input type="hidden" id="lim-month">
+    <div class="form-group"><label>Плановий дохід (грн)</label><input type="number" id="lim-income" inputmode="decimal"></div>
+    <div class="form-group"><label>Квартира та комунальні (грн)</label><input type="number" id="lim-rent" inputmode="decimal"></div>
+    <div class="form-group"><label>Ліміт на побут (грн)</label><input type="number" id="lim-house" inputmode="decimal"></div>
+    <div class="form-group"><label>План на борги (грн)</label><input type="number" id="lim-debts" inputmode="decimal"></div>
+    <button class="btn btn-primary" onclick="saveLimits()">Зберегти ліміти</button>
+    <button class="btn btn-secondary" onclick="closeLimitModal()">Скасувати</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DB_URL = "https://" + "bild-accc3-default-rtdb" + ".firebaseio.com";
+firebase.initializeApp({ databaseURL: DB_URL });
+const fbDb = firebase.database();
+
+const INITIAL_DEBTS = [
+  { id:1, bank:'Monobank', name:'Mono 5000 (14д)', initial:5000, remaining:5000, priority:1, note:'Короткий' },
+  { id:2, bank:'Monobank', name:'Mono 5000 (30д)', initial:5000, remaining:5000, priority:1, note:'Короткий' },
+  { id:3, bank:'Monobank', name:'Mono 10000 (14д)', initial:10000, remaining:10000, priority:1, note:'Короткий' },
+  { id:4, bank:'Monobank', name:'Mono 6500 (30д)', initial:6500, remaining:6500, priority:1, note:'Короткий' },
+  { id:5, bank:'Monobank', name:'Mono 13500 (30д)', initial:13500, remaining:13500, priority:1, note:'Короткий' },
+  { id:6, bank:'А-Банк', name:'А-Банк Готівка 2', initial:78820, remaining:78820, priority:2, note:'Кредит готівкою' },
+  { id:7, bank:'А-Банк', name:'А-Банк Готівка 1', initial:70165.5, remaining:70165.5, priority:2, note:'Кредит готівкою' },
+  { id:8, bank:'Monobank', name:'Моно Розстр. 50к', initial:8563.3, remaining:8563.3, priority:2, note:'Розстрочка' },
+  { id:9, bank:'ПУМБ', name:'ПУМБ Частинами', initial:17138.89, remaining:17138.89, priority:2, note:'Оплата частинами' },
+  { id:10, bank:'ПУМБ', name:'ПУМБ всеМОЖУ', initial:76095.83, remaining:76095.83, priority:3, note:'Кредитна картка' },
+  { id:11, bank:'Ідея Банк', name:'Ідея Банк', initial:47000, remaining:47000, priority:3, note:'Кредитна картка' },
+  { id:12, bank:'ПриватБанк', name:'Приват Картка', initial:33654.37, remaining:33654.37, priority:3, note:'Кредитна картка' },
+  { id:13, bank:'Monobank', name:'Моно Картка', initial:42683.34, remaining:42683.34, priority:3, note:'Кредитна картка' },
+  { id:14, bank:'А-Банк', name:'А-Банк Bolt', initial:22042.47, remaining:22042.47, priority:3, note:'Кредитна картка' },
+  { id:15, bank:'Monobank', name:'Моно Розстр. 24м', initial:36500, remaining:36500, priority:3, note:'Довга розстрочка' },
+  { id:16, bank:'NovaPay', name:'NovaPay', initial:4484.08, remaining:4484.08, priority:4, note:'В кінці' }
+];
+
+const MONTHS = ['Січень 2027','Лютий 2027','Березень 2027','Квітень 2027','Травень 2027','Червень 2027','Липень 2027','Серпень 2027','Вересень 2027','Жовтень 2027','Листопад 2027'];
+
+const INITIAL_CHECKLIST = [
+  { id:'c1', month:0, date:'02.01', name:'Mono 13500 (30д)', purpose:'Продовження', amount:2000, debtId:5, isClose:false },
+  { id:'c2', month:0, date:'05.01', name:'Mono 5000 (14д)', purpose:'Продовження', amount:750, debtId:1, isClose:false },
+  { id:'c3', month:0, date:'08.01', name:'А-Банк Готівка 1', purpose:'Обовʼязковий платіж', amount:4200, debtId:7, isClose:false },
+  { id:'c4', month:0, date:'10.01', name:'Mono 10000 (14д)', purpose:'Продовження', amount:1500, debtId:3, isClose:false },
+  { id:'c5', month:0, date:'10.01', name:'Mono 5000 (14д)', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:5000, debtId:1, isClose:true },
+  { id:'c6', month:0, date:'11.01', name:'Моно Розстр. 50к', purpose:'Плановий платіж', amount:2150, debtId:8, isClose:false },
+  { id:'c7', month:0, date:'12.01', name:'Квартира', purpose:'Оренда (250 €)', amount:12675, isClose:false },
+  { id:'c8', month:0, date:'12.01', name:'Комунальні', purpose:'Комуналка', amount:2000, isClose:false },
+  { id:'c9', month:0, date:'18.01', name:'ПУМБ Частинами', purpose:'Плановий (1/5)', amount:3428, debtId:9, isClose:false },
+  { id:'c10', month:0, date:'25.01', name:'Mono 5000 (30д)', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:5000, debtId:2, isClose:true },
+  { id:'c11', month:0, date:'28.01', name:'А-Банк Готівка 2', purpose:'Обовʼязковий платіж', amount:4800, debtId:6, isClose:false },
+  { id:'c20', month:1, date:'10.02', name:'Mono 10000 (14д)', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:10000, debtId:3, isClose:true },
+  { id:'c21', month:1, date:'12.02', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c22', month:1, date:'25.02', name:'Mono 6500 (30д)', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:6500, debtId:4, isClose:true },
+  { id:'c30', month:2, date:'10.03', name:'Mono 13500 (30д)', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:13500, debtId:5, isClose:true },
+  { id:'c31', month:2, date:'12.03', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c32', month:2, date:'25.03', name:'Моно Розстр. 50к', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:4263.3, debtId:8, isClose:true },
+  { id:'c40', month:3, date:'12.04', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c41', month:3, date:'25.04', name:'А-Банк Готівка 1', purpose:'Дострокове погашення', amount:25000, debtId:7, isClose:false },
+  { id:'c50', month:4, date:'12.05', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c51', month:4, date:'25.05', name:'ПУМБ Частинами', purpose:'ФІНАЛЬНЕ ЗАКРИТТЯ', amount:3426.89, debtId:9, isClose:true },
+  { id:'c60', month:5, date:'12.06', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c61', month:5, date:'25.06', name:'А-Банк Готівка 1', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:28365.5, debtId:7, isClose:true },
+  { id:'c70', month:6, date:'12.07', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c71', month:6, date:'25.07', name:'А-Банк Готівка 2', purpose:'Дострокове погашення', amount:30000, debtId:6, isClose:false },
+  { id:'c80', month:7, date:'12.08', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c81', month:7, date:'25.08', name:'А-Банк Готівка 2', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:24820, debtId:6, isClose:true },
+  { id:'c90', month:8, date:'12.09', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c91', month:8, date:'25.09', name:'Ідея Банк', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:47000, debtId:11, isClose:true },
+  { id:'c100', month:9, date:'12.10', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c101', month:9, date:'28.10', name:'А-Банк Bolt', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:22042.47, debtId:14, isClose:true },
+  { id:'c102', month:9, date:'31.10', name:'Моно Картка', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:42683.34, debtId:13, isClose:true },
+  { id:'c110', month:10, date:'12.11', name:'Квартира + Комунальні', purpose:'Оренда та побут', amount:14675, isClose:false },
+  { id:'c111', month:10, date:'27.11', name:'Моно Розстр. 24м', purpose:'ПОВНЕ ЗАКРИТТЯ', amount:36500, debtId:15, isClose:true },
+  { id:'c112', month:10, date:'28.11', name:'NovaPay', purpose:'ФІНАЛЬНЕ ЗАКРИТТЯ', amount:4484.08, debtId:16, isClose:true }
+];
+
+const INITIAL_JOURNAL = [
+  { id:'j1', date:'27.12.2026', month:0, type:'income', category:'Зарплата', amount:25000, comment:'Стартовий залишок' }
+];
+
+const DEFAULT_PLAN = [
+  { m:0, income:81000, rent:14675, house:17590, debts:45578.79 },
+  { m:1, income:92000, rent:14675, house:16895, debts:60491.64 },
+  { m:2, income:92000, rent:14675, house:17590, debts:59544.97 },
+  { m:3, income:92000, rent:14675, house:17325, debts:59944.97 },
+  { m:4, income:92000, rent:14675, house:17590, debts:59352.09 },
+  { m:5, income:92000, rent:14675, house:17325, debts:59424.31 },
+  { m:6, income:92000, rent:14675, house:17590, debts:59437.18 },
+  { m:7, income:92000, rent:14675, house:17590, debts:59437.18 },
+  { m:8, income:92000, rent:14675, house:17325, debts:59437.18 },
+  { m:9, income:92000, rent:14675, house:17590, debts:59237.18 },
+  { m:10, income:92000, rent:14675, house:17325, debts:38437.18 }
+];
+
+const EXPENSE_CATEGORIES = ['Продукти','Сигарети','Таксі / Транспорт','Бензин','Собака','Здоровʼя','Одяг','Інше'];
+const INCOME_CATEGORIES = ['Зарплата','Підробіток','Інше'];
+
+let state = { debts:[], checklist:[], journal:[], currentMonth:0 };
+let checks = {}, ops = {}, planOverrides = {};
+let ready = { checks:false, ops:false, plan:false };
+const esc = v => String(v ?? '').replace(/[&<>'"]/g, ch => '&#' + ch.charCodeAt(0) + ';');
+
+function getMonthIndex(dateStr) {
+  if (!dateStr) return state.currentMonth;
+  const parts = String(dateStr).split('.');
+  if (parts.length >= 2) {
+    const m = parseInt(parts[1], 10);
+    const y = parts[2] ? parseInt(parts[2], 10) : 2027;
+    if (y === 2026 && m === 12) return 0;
+    if (m >= 1 && m <= 11) return m - 1;
+  }
+  return state.currentMonth;
+}
+
+function getPlanForMonth(m) {
+  const base = DEFAULT_PLAN[m] || DEFAULT_PLAN[0];
+  const ov = planOverrides['m' + m] || {};
+  return {
+    m,
+    income: ov.income !== undefined ? Number(ov.income) : base.income,
+    rent: ov.rent !== undefined ? Number(ov.rent) : base.rent,
+    house: ov.house !== undefined ? Number(ov.house) : base.house,
+    debts: ov.debts !== undefined ? Number(ov.debts) : base.debts
+  };
+}
+
+function getHouseSpent(m) {
+  return state.journal
+    .filter(j => j.type === 'expense' && (j.month !== undefined ? j.month : getMonthIndex(j.date)) === m)
+    .reduce((s, j) => s + Number(j.amount || 0), 0);
+}
+
+function rebuild() {
+  state.debts = INITIAL_DEBTS.map(d => ({ ...d }));
+  state.checklist = INITIAL_CHECKLIST.map(c => ({ ...c, done: !!checks[c.id] }));
+  const events = [
+    ...Object.entries(checks).map(([id, v]) => {
+      const c = INITIAL_CHECKLIST.find(x => x.id === id);
+      return c && { id:'chk_' + id, at:v.at || 0, date:v.date, month:c.month, type:c.debtId ? 'debt' : 'expense', category:c.name, amount:c.amount, comment:c.purpose, debtId:c.debtId, isClose:c.isClose, isCheck:true };
+    }),
+    ...Object.entries(ops).map(([id, o]) => ({ ...o, id, month:o.month !== undefined ? o.month : getMonthIndex(o.date), amount:Number(o.amount) || 0, isOp:true }))
+  ].filter(Boolean).sort((a, b) => (a.at || 0) - (b.at || 0));
+
+  events.forEach(e => {
+    if (e.debtId) {
+      const d = state.debts.find(x => x.id === e.debtId);
+      if (d) d.remaining = e.isClose ? 0 : Math.max(0, d.remaining - e.amount);
+    }
+  });
+  state.journal = [...INITIAL_JOURNAL, ...events];
+  renderAll();
+}
+
+function connect() {
+  fbDb.ref('checks').on('value', s => { checks = s.val() || {}; ready.checks = true; rebuild(); }, () => showToast('Помилка звʼязку', true));
+  fbDb.ref('ops').on('value', s => { ops = s.val() || {}; ready.ops = true; rebuild(); }, () => showToast('Помилка звʼязку', true));
+  fbDb.ref('plan').on('value', s => { planOverrides = s.val() || {}; ready.plan = true; rebuild(); }, () => showToast('Помилка звʼязку', true));
+}
+
+const fmt = n => Math.round(n).toLocaleString('uk-UA') + ' ₴';
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function renderHome() {
+  const total = state.debts.reduce((s, d) => s + d.remaining, 0);
+  const initial = INITIAL_DEBTS.reduce((s, d) => s + d.initial, 0);
+  const pct = initial > 0 ? Math.min(100, Math.round(((initial - total) / initial) * 100)) : 0;
+  const cash = state.journal.reduce((s, j) => j.type === 'income' ? s + j.amount : s - j.amount, 0);
+  const active = state.debts.filter(d => d.remaining > 1).length;
+
+  document.getElementById('total-debt').textContent = fmt(total);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('cash-now').textContent = fmt(cash);
+  document.getElementById('cash-now').className = 'stat-value ' + (cash >= 0 ? 'green' : 'red');
+  document.getElementById('active-count').textContent = active;
+  document.getElementById('header-sub').textContent = `Каса: ${fmt(cash)} · Борги: ${fmt(total)}`;
+
+  const m = state.currentMonth;
+  const plan = getPlanForMonth(m);
+  const spent = getHouseSpent(m);
+  const over = spent - plan.house;
+  const limPct = plan.house > 0 ? Math.min(100, Math.round((spent / plan.house) * 100)) : 0;
+  const limFill = document.getElementById('limit-fill');
+  limFill.style.width = limPct + '%';
+  limFill.style.background = over > 0 ? 'var(--red)' : (limPct >= 85 ? 'var(--orange)' : 'var(--green)');
+  document.getElementById('limit-stat').innerHTML = `<span class="${over > 0 ? 'red' : ''}">${fmt(spent)}</span> <span class="muted">/ ${fmt(plan.house)}</span>`;
+
+  const banner = document.getElementById('overlimit-banner');
+  if (over > 0) {
+    banner.textContent = `⚠️ Переліміт побуту (${MONTHS[m]}): перевищено план на ${fmt(over)}!`;
+    banner.classList.add('show');
+  } else {
+    banner.classList.remove('show');
+  }
+
+  const pending = state.checklist.filter(c => !c.done && c.month >= m).sort((a, b) => a.month - b.month || a.date.localeCompare(b.date)).slice(0, 5);
+  document.getElementById('next-payments').innerHTML = pending.length === 0
+    ? '<div class="muted">Усі найближчі платежі виконано 🎉</div>'
+    : pending.map(c => `<div class="row" style="padding:8px 0;border-bottom:1px solid #334155"><div><div style="font-weight:600;font-size:.9rem">${esc(c.name)}</div><div class="muted">${esc(c.date)} · ${esc(c.purpose)}</div></div><div class="check-amount ${c.isClose ? 'orange' : ''}">${fmt(c.amount)}</div></div>`).join('');
+}
+
+function renderDebts() {
+  const sorted = [...state.debts].sort((a, b) => (a.remaining < 1) - (b.remaining < 1) || a.priority - b.priority || a.id - b.id);
+  document.getElementById('debts-list').innerHTML = sorted.map(d => {
+    const closed = d.remaining < 1;
+    const pClass = closed ? 'closed' : (d.priority === 1 ? 'priority-high' : d.priority === 2 ? 'priority-mid' : '');
+    return `<div class="debt-item ${pClass}"><div class="row"><div><div class="debt-name">${esc(d.name)}</div><div class="debt-bank">${esc(d.bank)} · ${esc(d.note)}</div></div><div style="text-align:right"><div class="debt-amount ${closed ? 'green' : ''}">${closed ? '0 ₴' : fmt(d.remaining)}</div><span class="badge ${closed ? 'badge-closed' : 'badge-active'}">${closed ? 'Закрито' : 'Активний'}</span></div></div></div>`;
+  }).join('');
+}
+
+function renderChecklist() {
+  document.getElementById('month-tabs').innerHTML = MONTHS.map((m, i) => {
+    const count = state.checklist.filter(c => c.month === i && !c.done).length;
+    return `<div class="month-tab ${i === state.currentMonth ? 'active' : ''}" onclick="setMonth(${i})">${m.split(' ')[0]} (${count})</div>`;
+  }).join('');
+  const items = state.checklist.filter(c => c.month === state.currentMonth);
+  document.getElementById('checklist-items').innerHTML = items.length === 0
+    ? '<div class="empty"><div class="empty-icon">🎉</div>Немає платежів на цей місяць</div>'
+    : items.map(c => `<div class="check-item ${c.done ? 'done' : ''}" onclick="toggleCheck('${c.id}')"><div class="check-box"></div><div class="check-info"><div class="check-date">${esc(c.date)}</div><div class="check-title">${esc(c.name)}</div><div class="check-purpose">${esc(c.purpose)}</div></div><div class="check-amount ${c.isClose ? 'orange' : ''}">${fmt(c.amount)}</div></div>`).join('');
+}
+
+function renderJournal() {
+  const sorted = [...state.journal].reverse();
+  document.getElementById('journal-list').innerHTML = sorted.length === 0
+    ? '<div class="empty"><div class="empty-icon">📒</div>Журнал порожній</div>'
+    : sorted.map(j => {
+      const typeClass = j.type === 'income' ? 'journal-type-income' : j.type === 'debt' ? 'journal-type-debt' : 'journal-type-expense';
+      const sign = j.type === 'income' ? '+' : '-';
+      const color = j.type === 'income' ? 'green' : 'red';
+      let actions = '';
+      if (j.isOp) {
+        actions = `<div class="journal-actions"><button class="btn-sm btn-edit" onclick="editOp('${j.id}')">✎</button><button class="btn-sm btn-del" onclick="deleteOp('${j.id}')">✕</button></div>`;
+      } else if (j.isCheck) {
+        actions = `<div class="journal-actions"><button class="btn-sm btn-del" onclick="toggleCheck('${j.id.replace('chk_','')}')">✕</button></div>`;
+      }
+      return `<div class="journal-item ${typeClass}"><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(j.category)}</div><div class="muted">${esc(j.date)}${j.comment ? ' · ' + esc(j.comment) : ''}</div></div><div class="${color}" style="font-weight:700;white-space:nowrap">${sign}${fmt(j.amount)}</div>${actions}</div>`;
+    }).join('');
+}
+
+function renderPlan() {
+  document.getElementById('plan-list').innerHTML = MONTHS.map((name, i) => {
+    const p = getPlanForMonth(i);
+    const spent = getHouseSpent(i);
+    const over = spent - p.house;
+    const free = p.income - p.rent - p.house - p.debts;
+    return `<div class="card">
+      <div class="row">
+        <div>
+          <span style="font-weight:700">${name}</span>
+          ${over > 0 ? `<span class="badge badge-over" style="margin-left:6px">Переліміт +${fmt(over)}</span>` : ''}
+        </div>
+        <button class="btn-sm btn-edit" onclick="openLimitModal(${i})">✎ Ліміти</button>
+      </div>
+      <div style="margin-top:8px;font-size:.84rem;color:var(--muted);line-height:1.6">
+        Дохід: <strong style="color:var(--text)">${fmt(p.income)}</strong> · Квартира: ${fmt(p.rent)}<br>
+        Ліміт побуту: <strong style="color:var(--text)">${fmt(p.house)}</strong> (витрачено: <span class="${over > 0 ? 'red' : 'green'}">${fmt(spent)}</span>)<br>
+        На борги: <strong style="color:var(--text)">${fmt(p.debts)}</strong> · Залишок: <strong class="${free >= 0 ? 'green' : 'red'}">${free >= 0 ? '+' : ''}${fmt(free)}</strong>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAll() { renderHome(); renderDebts(); renderChecklist(); renderJournal(); renderPlan(); }
+
+function switchScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelector(`.nav-item[data-screen="${name}"]`).classList.add('active');
+}
+
+function setMonth(i) { state.currentMonth = i; renderChecklist(); renderHome(); }
+function today() { const t = new Date(); return `${String(t.getDate()).padStart(2,'0')}.${String(t.getMonth()+1).padStart(2,'0')}.2027`; }
+
+function toggleCheck(id) {
+  if (!ready.checks) return showToast('Зачекай, йде завантаження...', true);
+  if (checks[id]) fbDb.ref('checks/' + id).remove().then(() => showToast('Платіж скасовано'));
+  else fbDb.ref('checks/' + id).set({ at:Date.now(), date:today() }).then(() => showToast('Оплачено'));
+}
+
+function updateCategoryOptions(selectedCat = '') {
+  const type = document.getElementById('op-type').value;
+  const sel = document.getElementById('op-category');
+  const opts = type === 'income' ? INCOME_CATEGORIES : (type === 'expense' ? EXPENSE_CATEGORIES : INITIAL_DEBTS.map(d => d.name));
+  sel.innerHTML = opts.map(o => `<option value="${esc(o)}" ${o === selectedCat ? 'selected' : ''}>${esc(o)}</option>`).join('');
+}
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Нова операція';
+  document.getElementById('op-edit-id').value = '';
+  document.getElementById('op-type').value = 'expense';
+  document.getElementById('op-amount').value = '';
+  document.getElementById('op-comment').value = '';
+  updateCategoryOptions();
+  document.getElementById('add-modal').classList.add('show');
+}
+
+function editOp(id) {
+  const op = ops[id];
+  if (!op) return;
+  document.getElementById('modal-title').textContent = 'Редагувати операцію';
+  document.getElementById('op-edit-id').value = id;
+  document.getElementById('op-type').value = op.type;
+  updateCategoryOptions(op.category);
+  document.getElementById('op-amount').value = op.amount;
+  document.getElementById('op-comment').value = op.comment || '';
+  document.getElementById('add-modal').classList.add('show');
+}
+
+function closeAddModal() { document.getElementById('add-modal').classList.remove('show'); }
+
+function saveOperation() {
+  if (!ready.ops) return showToast('Зачекай, йде завантаження...', true);
+  const editId = document.getElementById('op-edit-id').value;
+  const type = document.getElementById('op-type').value;
+  const category = document.getElementById('op-category').value;
+  const amount = parseFloat(document.getElementById('op-amount').value);
+  const comment = document.getElementById('op-comment').value.trim();
+  if (!amount || amount <= 0) return showToast('Введи коректну суму', true);
+
+  const debt = type === 'debt' ? INITIAL_DEBTS.find(d => d.name === category) : null;
+  const oldOp = editId ? ops[editId] : null;
+  const id = editId || ('j' + Date.now());
+  const month = oldOp && oldOp.month !== undefined ? oldOp.month : state.currentMonth;
+  const payload = {
+    at: oldOp ? oldOp.at : Date.now(),
+    date: oldOp ? oldOp.date : today(),
+    month, type, category, amount, comment,
+    debtId: debt ? debt.id : null
+  };
+
+  fbDb.ref('ops/' + id).set(payload).then(() => {
+    closeAddModal();
+    if (type === 'expense') {
+      const plan = getPlanForMonth(month);
+      const spent = getHouseSpent(month);
+      if (spent > plan.house) return showToast(`⚠️ ПЕРЕЛІМІТ! Перевищено план на ${fmt(spent - plan.house)}`, true);
+    }
+    showToast(editId ? 'Операцію оновлено' : 'Операцію додано');
+  }).catch(() => showToast('Помилка збереження', true));
+}
+
+function deleteOp(id) {
+  if (!confirm('Скасувати та видалити цю операцію?')) return;
+  fbDb.ref('ops/' + id).remove().then(() => showToast('Операцію скасовано')).catch(() => showToast('Помилка видалення', true));
+}
+
+function openLimitModal(m) {
+  const p = getPlanForMonth(m);
+  document.getElementById('limit-modal-title').textContent = 'Ліміти: ' + MONTHS[m];
+  document.getElementById('lim-month').value = m;
+  document.getElementById('lim-income').value = p.income;
+  document.getElementById('lim-rent').value = p.rent;
+  document.getElementById('lim-house').value = p.house;
+  document.getElementById('lim-debts').value = p.debts;
+  document.getElementById('limit-modal').classList.add('show');
+}
+
+function closeLimitModal() { document.getElementById('limit-modal').classList.remove('show'); }
+
+function saveLimits() {
+  if (!ready.plan) return showToast('Зачекай, йде завантаження...', true);
+  const m = parseInt(document.getElementById('lim-month').value, 10);
+  const income = parseFloat(document.getElementById('lim-income').value) || 0;
+  const rent = parseFloat(document.getElementById('lim-rent').value) || 0;
+  const house = parseFloat(document.getElementById('lim-house').value) || 0;
+  const debts = parseFloat(document.getElementById('lim-debts').value) || 0;
+  fbDb.ref('plan/m' + m).set({ income, rent, house, debts }).then(() => {
+    closeLimitModal();
+    showToast('Ліміти на ' + MONTHS[m] + ' збережено');
+  }).catch(() => showToast('Помилка збереження', true));
+}
+
+rebuild();
+connect();
+</script>
+</body>
+</html>
